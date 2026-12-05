@@ -15,7 +15,7 @@ export interface Station {
 // Coordinates are always [lon, lat]: ST_MakePoint(lon, lat).
 export async function findStationsNear(lon: number, lat: number, radiusKm: number): Promise<Station[]> {
   const { rows } = await getPool().query(
-    `SELECT id, name, operator, address, max_power_kw::float AS max_power_kw, connectors,
+    `SELECT id::int AS id, name, operator, address, max_power_kw::float AS max_power_kw, connectors,
             ST_X(location::geometry) AS lon,
             ST_Y(location::geometry) AS lat,
             ST_Distance(location, ST_SetSRID(ST_MakePoint($1, $2), 4326)::geography) AS distance_m
