@@ -48,6 +48,18 @@ npm run dev                 # http://localhost:3000
 
 The Express app is exported from `src/app.ts` (no `listen`) and re-exported from `src/index.ts` for Cloud Functions; `src/server.ts` is the only entry that calls `listen`.
 
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm start                   # http://localhost:4200 (creates src/environments/environment.ts if missing)
+```
+
+Edit `src/environments/environment.ts` (git-ignored) and set `arcgisApiKey` and `apiBaseUrl`. Start the backend first so the map can load stations from `/api/stations`.
+
+The map (`src/app/map`) uses `@arcgis/core` with the `arcgis/streets` basemap, centered on Romania (`[25.0, 45.9]`, zoom 7). Stations are drawn as points (orange: >= 50 kW, blue: below) with a popup showing name, power and connectors. ArcGIS static assets are copied to `/assets` by `angular.json`.
+
 ### Import charging stations (Open Charge Map, Romania)
 
 ```bash
@@ -62,4 +74,6 @@ Idempotent: stations are upserted by Open Charge Map id. Operator and connector 
 - The backend connects directly to Postgres (`postgres` role), so RLS does not block it.
 - The Supabase direct host (`db.<ref>.supabase.co`) is IPv6-only, so `DATABASE_URL` uses the Session pooler (IPv4).
 - `GET /api/stations` defaults to `radius_km=50` and returns at most 2000 stations, nearest first.
+- The ArcGIS key is bundled into the browser app, so it must be restricted by referrer in the ArcGIS developer dashboard (e.g. `http://localhost:4200/*` and the Firebase Hosting domain). Requests without a matching `Referer` header (such as plain `curl`) are rejected with 498.
+- The frontend loads all stations in a 450 km radius around the center of Romania in a single request (no clustering yet).
 - Stations come from Open Charge Map (Romania) and are stored in PostGIS, because the public Esri Feature Service does not cover Romania.
