@@ -1,0 +1,21 @@
+# Secrete și configurații locale
+DB_info.txt
+.env
+.env.*
+!.env.example
+
+# Node / build
+node_modules/
+dist/
+.angular/
+.firebase/
+*.log
+
+# Frontend: environment cu cheia ArcGIS (se generează local din environment.example.ts)
+frontend/src/environments/environment.ts
+frontend/src/environments/environment.development.ts
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/
