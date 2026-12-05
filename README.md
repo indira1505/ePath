@@ -9,7 +9,7 @@ Web GIS EV Road-Trip Planner using Angular, Node.js, PostgreSQL (PostGIS), ArcGI
 ```
 /frontend   Angular + @arcgis/core
 /backend    Node.js + Express (TypeScript)
-/db         SQL migrations (Supabase PostgreSQL + PostGIS)
+/db         SQL migrations (Supabase PostgreSQL + PostGIS), see db/README.md
 ```
 
 ## Mandatory convention
