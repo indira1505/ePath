@@ -69,6 +69,20 @@ npm run import-stations
 
 Idempotent: stations are upserted by Open Charge Map id. Operator and connector names are resolved from the OCM reference data (the `compact` response only contains ids).
 
+## Firebase (deployment prep only — nothing is deployed)
+
+- `firebase.json` / `.firebaserc`: Firebase Hosting serves `frontend/dist/epath-frontend/browser` with an SPA fallback to `index.html`. Replace `your-firebase-project-id` in `.firebaserc` with the real project id.
+- Backend: `backend/Dockerfile` builds an image for Cloud Run (listens on `PORT`). For Cloud Functions, `src/index.ts` re-exports the Express `app` without `listen`; wrap it with `onRequest(app)` from `firebase-functions` when deploying.
+
+Future steps (not done yet):
+
+```bash
+cd frontend && npm run build                 # builds the Hosting bundle
+firebase deploy --only hosting               # needs firebase-tools + a project id
+```
+
+Before deploying, set the production `apiBaseUrl` (Cloud Run / Functions URL) in the frontend environment, add the Hosting domain to the ArcGIS key referrers, and set `CORS_ORIGIN` on the backend to the Hosting domain.
+
 ## Assumptions
 
 - The backend connects directly to Postgres (`postgres` role), so RLS does not block it.
