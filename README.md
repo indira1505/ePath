@@ -34,9 +34,32 @@ cp backend/.env.example backend/.env   # then fill in the values
 
 ## Running
 
-_To be completed as the backend, the import script and the frontend are added._
+### Backend
+
+```bash
+cd backend
+npm install
+cp .env.example .env        # fill in the values
+npm run dev                 # http://localhost:3000
+```
+
+- `GET /health` — checks the API and the database.
+- `GET /api/stations?lon=26.1&lat=44.43&radius_km=20` — stations within a radius (PostGIS `ST_DWithin`).
+
+The Express app is exported from `src/app.ts` (no `listen`) and re-exported from `src/index.ts` for Cloud Functions; `src/server.ts` is the only entry that calls `listen`.
+
+### Import charging stations (Open Charge Map, Romania)
+
+```bash
+cd backend
+npm run import-stations
+```
+
+Idempotent: stations are upserted by Open Charge Map id. Operator and connector names are resolved from the OCM reference data (the `compact` response only contains ids).
 
 ## Assumptions
 
 - The backend connects directly to Postgres (`postgres` role), so RLS does not block it.
+- The Supabase direct host (`db.<ref>.supabase.co`) is IPv6-only, so `DATABASE_URL` uses the Session pooler (IPv4).
+- `GET /api/stations` defaults to `radius_km=50` and returns at most 2000 stations, nearest first.
 - Stations come from Open Charge Map (Romania) and are stored in PostGIS, because the public Esri Feature Service does not cover Romania.
