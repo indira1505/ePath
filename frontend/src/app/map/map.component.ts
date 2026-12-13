@@ -1,23 +1,56 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, signal } from '@angular/core';
 import esriConfig from '@arcgis/core/config';
-import Graphic from '@arcgis/core/Graphic';
 import ArcGISMap from '@arcgis/core/Map';
 import MapView from '@arcgis/core/views/MapView';
-import FeatureLayer from '@arcgis/core/layers/FeatureLayer';
-import ClassBreaksRenderer from '@arcgis/core/renderers/ClassBreaksRenderer';
-import Point from '@arcgis/core/geometry/Point';
+import Legend from '@arcgis/core/widgets/Legend';
+import WFSLayer from '@arcgis/core/layers/WFSLayer';
 import PopupTemplate from '@arcgis/core/PopupTemplate';
+import ClassBreaksRenderer from '@arcgis/core/renderers/ClassBreaksRenderer';
 import SimpleMarkerSymbol from '@arcgis/core/symbols/SimpleMarkerSymbol';
+import Graphic from '@arcgis/core/Graphic';
 import { environment } from '../../environments/environment';
-import { Station, StationsService } from '../services/stations.service';
 
 // Center of Romania, [lon, lat].
 const ROMANIA_CENTER: [number, number] = [25.0, 45.9];
-// Radius (km) large enough to cover the whole country around the center.
-const ROMANIA_RADIUS_KM = 450;
+const FAST_CHARGER_KW = 50;
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+function marker(color: string): SimpleMarkerSymbol {
+  return new SimpleMarkerSymbol({ color, size: 7, outline: { color: 'white', width: 1 } });
+}
+
+interface ConnectorInfo {
+  type?: string;
+  quantity?: number;
+  power_kw?: number;
+}
+
+// connectors is a jsonb column: the WFS returns it as a JSON string.
+function parseConnectors(raw: unknown): ConnectorInfo[] {
+  if (Array.isArray(raw)) return raw;
+  if (typeof raw !== 'string' || !raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function popupContent({ graphic }: { graphic: Graphic }): string {
+  const a = graphic.attributes;
+  const connectors = parseConnectors(a['connectors'])
+    .map((c) => `${escapeHtml(c.type?.trim() ?? 'Unknown')} × ${c.quantity ?? 1}${c.power_kw ? ` (${c.power_kw} kW)` : ''}`)
+    .join('<br>');
+  return (
+    `<b>Max power:</b> ${a['max_power_kw'] ?? 'n/a'} kW<br>` +
+    `<b>Connectors:</b><br>${connectors || 'n/a'}` +
+    (a['operator'] ? `<br><b>Operator:</b> ${escapeHtml(String(a['operator']))}` : '') +
+    (a['address'] ? `<br><b>Address:</b> ${escapeHtml(String(a['address']))}` : '')
+  );
 }
 
 @Component({
@@ -38,7 +71,6 @@ function escapeHtml(value: string): string {
 })
 export class MapComponent implements OnInit, OnDestroy {
   @ViewChild('mapDiv', { static: true }) private mapDiv!: ElementRef<HTMLDivElement>;
-  private readonly stationsService = inject(StationsService);
   private view?: MapView;
   readonly status = signal('Loading map…');
 
@@ -47,79 +79,51 @@ export class MapComponent implements OnInit, OnDestroy {
     // Static ArcGIS assets are copied to /assets by angular.json.
     esriConfig.assetsPath = '/assets';
 
-    const layer = new FeatureLayer({
+    // Charging stations come straight from the GeoServer WFS (PostGIS table charging_stations).
+    const layer = new WFSLayer({
+      url: environment.geoserverUrl,
+      name: 'epath:charging_stations',
       title: 'Charging stations',
-      source: [],
-      objectIdField: 'ObjectID',
-      geometryType: 'point',
-      spatialReference: { wkid: 4326 },
-      fields: [
-        { name: 'ObjectID', type: 'oid' },
-        { name: 'name', type: 'string' },
-        { name: 'max_power_kw', type: 'double' },
-        { name: 'operator', type: 'string' },
-        { name: 'address', type: 'string' },
-        { name: 'connectors', type: 'string' },
-        { name: 'popupHtml', type: 'string' },
-      ],
+      maxRecordCount: 10000,
       renderer: new ClassBreaksRenderer({
         field: 'max_power_kw',
-        defaultSymbol: this.marker('#1c7ed6'),
-        classBreakInfos: [{ minValue: 50, maxValue: 100000, symbol: this.marker('#d9480f') }],
+        defaultSymbol: marker('#1c7ed6'),
+        defaultLabel: `Below ${FAST_CHARGER_KW} kW`,
+        classBreakInfos: [
+          {
+            minValue: FAST_CHARGER_KW,
+            maxValue: 1_000_000,
+            symbol: marker('#d9480f'),
+            label: `${FAST_CHARGER_KW} kW and above`,
+          },
+        ],
       }),
-      popupTemplate: new PopupTemplate({
-        title: '{name}',
-        content: [{ type: 'text', text: '{popupHtml}' }],
-      }),
+      popupTemplate: new PopupTemplate({ title: '{name}', content: popupContent }),
     });
+
     this.view = new MapView({
       container: this.mapDiv.nativeElement,
       map: new ArcGISMap({ basemap: 'arcgis/streets', layers: [layer] }),
       center: ROMANIA_CENTER,
       zoom: 7,
     });
+    this.view.ui.add(new Legend({ view: this.view }), 'bottom-right');
 
-    this.stationsService
-      .getStations(ROMANIA_CENTER[0], ROMANIA_CENTER[1], ROMANIA_RADIUS_KM)
-      .subscribe({
-        next: async ({ count, stations }) => {
-          await layer.applyEdits({ addFeatures: stations.map((s, i) => this.toGraphic(s, i)) });
+    layer
+      .load()
+      .then(() => this.view!.whenLayerView(layer))
+      .then((layerView) => {
+        // Layer views are ready once their data finished loading.
+        layerView.watch('updating', async (updating: boolean) => {
+          if (updating) return;
+          const count = await layerView.queryFeatureCount();
           this.status.set(`${count} charging stations`);
-        },
-        error: () => this.status.set('Could not load stations (is the backend running?)'),
-      });
+        });
+      })
+      .catch(() => this.status.set('Could not load stations (is GeoServer running?)'));
   }
 
   ngOnDestroy(): void {
     this.view?.destroy();
-  }
-
-  private marker(color: string): SimpleMarkerSymbol {
-    return new SimpleMarkerSymbol({ color, size: 7, outline: { color: 'white', width: 1 } });
-  }
-
-  private toGraphic(s: Station, id: number): Graphic {
-    const connectors = (s.connectors ?? [])
-      .map((c) => `${escapeHtml(c.type?.trim() ?? 'Unknown')} × ${c.quantity}${c.power_kw ? ` (${c.power_kw} kW)` : ''}`)
-      .join('<br>');
-
-    const popupHtml =
-      `<b>Max power:</b> ${s.max_power_kw ?? 'n/a'} kW<br>` +
-      `<b>Connectors:</b><br>${connectors || 'n/a'}` +
-      (s.operator ? `<br><b>Operator:</b> ${escapeHtml(s.operator)}` : '') +
-      (s.address ? `<br><b>Address:</b> ${escapeHtml(s.address)}` : '');
-
-    return new Graphic({
-      geometry: new Point({ longitude: s.lon, latitude: s.lat }),
-      attributes: {
-        ObjectID: id,
-        name: s.name ?? 'Charging station',
-        max_power_kw: s.max_power_kw ?? 0,
-        operator: s.operator ?? '',
-        address: s.address ?? '',
-        connectors,
-        popupHtml,
-      },
-    });
   }
 }
