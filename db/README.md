@@ -10,5 +10,6 @@ Plain SQL files, applied in filename order (Supabase SQL Editor or `psql`). They
 | `004_saved_trips.sql` | `saved_trips` (route as `geography(LineString)`) |
 | `005_trip_stops.sql` | `trip_stops` (location as `geography(Point)`) |
 | `006_charging_stations.sql` | `charging_stations`, filled by `backend/npm run import-stations` |
+| `007_users_full_name.sql` | adds `users.full_name` (as in the documentation ERD) |
 
 Convention: all geometries use SRID 4326 with coordinates in `[lon, lat]` order. RLS is enabled on every table; the backend connects directly as `postgres`, so it is not blocked.

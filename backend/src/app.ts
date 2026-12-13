@@ -3,6 +3,7 @@ import cors from 'cors';
 import { config } from './config/index.js';
 import { healthRouter } from './routes/health.js';
 import { stationsRouter } from './routes/stations.js';
+import { authRouter } from './routes/auth.js';
 
 // The Express app, exported WITHOUT listen() so it can be reused as a
 // Cloud Function / Cloud Run handler (see src/index.ts).
@@ -13,3 +14,4 @@ app.use(express.json());
 
 app.use(healthRouter);
 app.use('/api', stationsRouter);
+app.use('/api', authRouter);

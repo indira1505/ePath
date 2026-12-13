@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { AuthService } from './services/auth.service';
 
 // App shell: top navbar + the current page (router outlet).
 @Component({
@@ -15,11 +16,18 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       </a>
       <nav class="links">
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Map</a>
-        <a routerLink="/profile" routerLinkActive="active">My EV profiles</a>
+        @if (auth.isLoggedIn()) {
+          <a routerLink="/profile" routerLinkActive="active">My EV profiles</a>
+        }
       </nav>
       <div class="auth">
-        <a routerLink="/login" routerLinkActive="active">Log in</a>
-        <a routerLink="/register" class="btn">Sign up</a>
+        @if (auth.user(); as user) {
+          <span class="user">Hi, {{ user.full_name }}</span>
+          <button type="button" class="logout" (click)="auth.logout()">Log out</button>
+        } @else {
+          <a routerLink="/login" routerLinkActive="active">Log in</a>
+          <a routerLink="/register" class="btn">Sign up</a>
+        }
       </div>
     </header>
     <main class="content">
@@ -46,7 +54,15 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     a:not(.brand):hover, a.active { color: #fff; background: rgba(255, 255, 255, 0.1); }
     a.btn { background: var(--ep-accent); color: #fff; font-weight: 600; }
     a.btn:hover { background: var(--ep-accent-dark); }
+    .user { color: #fff; margin-right: 8px; }
+    .logout {
+      font: inherit; color: #cfd8e3; background: none; cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 6px; padding: 5px 10px;
+    }
+    .logout:hover { color: #fff; background: rgba(255, 255, 255, 0.1); }
     .content { flex: 1; min-height: 0; overflow: auto; }
   `,
 })
-export class App {}
+export class App {
+  readonly auth = inject(AuthService);
+}
