@@ -17,4 +17,8 @@ export const config = {
   get ocmApiKey() {
     return required('OCM_API_KEY');
   },
+  get jwtSecret() {
+    return required('JWT_SECRET');
+  },
+  jwtExpiresIn: '7d',
 };
