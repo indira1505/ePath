@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject, output } from '@angular/core';
 import esriConfig from '@arcgis/core/config';
 import Graphic from '@arcgis/core/Graphic';
 import ArcGISMap from '@arcgis/core/Map';
@@ -7,11 +7,17 @@ import GraphicsLayer from '@arcgis/core/layers/GraphicsLayer';
 import Point from '@arcgis/core/geometry/Point';
 import PopupTemplate from '@arcgis/core/PopupTemplate';
 import SimpleMarkerSymbol from '@arcgis/core/symbols/SimpleMarkerSymbol';
+import Search from '@arcgis/core/widgets/Search';
+import Home from '@arcgis/core/widgets/Home';
+import Locate from '@arcgis/core/widgets/Locate';
+import BasemapToggle from '@arcgis/core/widgets/BasemapToggle';
+import ScaleBar from '@arcgis/core/widgets/ScaleBar';
 import { environment } from '../../environments/environment';
 import { Station, StationsService } from '../services/stations.service';
 
 // Center of Romania, [lon, lat].
 const ROMANIA_CENTER: [number, number] = [25.0, 45.9];
+const ROMANIA_ZOOM = 7;
 // Radius (km) large enough to cover the whole country around the center.
 const ROMANIA_RADIUS_KM = 450;
 
@@ -21,25 +27,18 @@ function escapeHtml(value: string): string {
 
 @Component({
   selector: 'app-map',
-  template: `
-    <div #mapDiv class="map"></div>
-    <div class="status">{{ status() }}</div>
-  `,
+  template: `<div #mapDiv class="map"></div>`,
   styles: `
-    :host { display: block; position: relative; height: 100vh; }
+    :host { display: block; position: relative; height: 100%; }
     .map { height: 100%; width: 100%; }
-    .status {
-      position: absolute; bottom: 12px; left: 12px; z-index: 1;
-      background: rgba(255, 255, 255, 0.9); padding: 6px 10px;
-      border-radius: 4px; font: 13px sans-serif;
-    }
   `,
 })
 export class MapComponent implements OnInit, OnDestroy {
   @ViewChild('mapDiv', { static: true }) private mapDiv!: ElementRef<HTMLDivElement>;
   private readonly stationsService = inject(StationsService);
   private view?: MapView;
-  readonly status = signal('Loading map…');
+  /** Human-readable loading status, shown by the parent page. */
+  readonly statusChange = output<string>();
 
   ngOnInit(): void {
     esriConfig.apiKey = environment.arcgisApiKey;
@@ -47,26 +46,40 @@ export class MapComponent implements OnInit, OnDestroy {
     esriConfig.assetsPath = '/assets';
 
     const layer = new GraphicsLayer({ title: 'Charging stations' });
-    this.view = new MapView({
+    const view = new MapView({
       container: this.mapDiv.nativeElement,
       map: new ArcGISMap({ basemap: 'arcgis/streets', layers: [layer] }),
       center: ROMANIA_CENTER,
-      zoom: 7,
+      zoom: ROMANIA_ZOOM,
     });
+    this.view = view;
+    this.addNavigationWidgets(view);
 
+    this.statusChange.emit('Loading stations…');
     this.stationsService
       .getStations(ROMANIA_CENTER[0], ROMANIA_CENTER[1], ROMANIA_RADIUS_KM)
       .subscribe({
         next: ({ count, stations }) => {
           layer.addMany(stations.map((s) => this.toGraphic(s)));
-          this.status.set(`${count} charging stations`);
+          this.statusChange.emit(`${count} charging stations in Romania`);
         },
-        error: () => this.status.set('Could not load stations (is the backend running?)'),
+        error: () => this.statusChange.emit('Could not load stations (is the backend running?)'),
       });
   }
 
   ngOnDestroy(): void {
     this.view?.destroy();
+  }
+
+  // Interactive navigation: place search, home extent, my location,
+  // basemap switch (streets / satellite) and a scale bar.
+  private addNavigationWidgets(view: MapView): void {
+    view.ui.add(new Search({ view, popupEnabled: false }), 'top-right');
+    // Home returns to the view's initial viewpoint (Romania).
+    view.ui.add(new Home({ view }), 'top-left');
+    view.ui.add(new Locate({ view }), 'top-left');
+    view.ui.add(new BasemapToggle({ view, nextBasemap: 'arcgis/imagery' }), 'bottom-right');
+    view.ui.add(new ScaleBar({ view, unit: 'metric' }), 'bottom-left');
   }
 
   private toGraphic(s: Station): Graphic {
