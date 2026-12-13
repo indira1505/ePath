@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, output } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, effect, input, output } from '@angular/core';
 import esriConfig from '@arcgis/core/config';
 import ArcGISMap from '@arcgis/core/Map';
 import MapView from '@arcgis/core/views/MapView';
@@ -14,6 +14,7 @@ import Locate from '@arcgis/core/widgets/Locate';
 import BasemapToggle from '@arcgis/core/widgets/BasemapToggle';
 import ScaleBar from '@arcgis/core/widgets/ScaleBar';
 import { environment } from '../../environments/environment';
+import { NO_FILTERS, StationFilters, toWhereClause } from './station-filters';
 
 // Center of Romania, [lon, lat].
 const ROMANIA_CENTER: [number, number] = [25.0, 45.9];
@@ -70,8 +71,21 @@ function popupContent({ graphic }: { graphic: Graphic }): string {
 export class MapComponent implements OnInit, OnDestroy {
   @ViewChild('mapDiv', { static: true }) private mapDiv!: ElementRef<HTMLDivElement>;
   private view?: MapView;
+  private layer?: WFSLayer;
+  /** Number of stations without any filter (counted on first load). */
+  private totalCount?: number;
   /** Human-readable loading status, shown by the parent page. */
   readonly statusChange = output<string>();
+  /** Station filters from the side panel. */
+  readonly filters = input<StationFilters>(NO_FILTERS);
+
+  constructor() {
+    // Re-filter the layer whenever the panel's filters change.
+    effect(() => {
+      const where = toWhereClause(this.filters());
+      if (this.layer) this.layer.definitionExpression = where || null;
+    });
+  }
 
   ngOnInit(): void {
     esriConfig.apiKey = environment.arcgisApiKey;
@@ -98,7 +112,9 @@ export class MapComponent implements OnInit, OnDestroy {
         ],
       }),
       popupTemplate: new PopupTemplate({ title: '{name}', content: popupContent }),
+      definitionExpression: toWhereClause(this.filters()) || null,
     });
+    this.layer = layer;
 
     const view = new MapView({
       container: this.mapDiv.nativeElement,
@@ -119,7 +135,13 @@ export class MapComponent implements OnInit, OnDestroy {
         layerView.watch('updating', async (updating: boolean) => {
           if (updating) return;
           const count = await layerView.queryFeatureCount();
-          this.statusChange.emit(`${count} charging stations in Romania`);
+          if (!layer.definitionExpression) {
+            this.totalCount = count;
+            this.statusChange.emit(`${count} charging stations in Romania`);
+          } else {
+            const of = this.totalCount !== undefined ? ` of ${this.totalCount}` : '';
+            this.statusChange.emit(`${count}${of} charging stations match the filters`);
+          }
         });
       })
       .catch(() => this.statusChange.emit('Could not load stations (is GeoServer running?)'));
