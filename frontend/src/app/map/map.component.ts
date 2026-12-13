@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnDestroy, OnInit, ViewChild, signal } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, output } from '@angular/core';
 import esriConfig from '@arcgis/core/config';
 import ArcGISMap from '@arcgis/core/Map';
 import MapView from '@arcgis/core/views/MapView';
@@ -8,10 +8,16 @@ import PopupTemplate from '@arcgis/core/PopupTemplate';
 import ClassBreaksRenderer from '@arcgis/core/renderers/ClassBreaksRenderer';
 import SimpleMarkerSymbol from '@arcgis/core/symbols/SimpleMarkerSymbol';
 import Graphic from '@arcgis/core/Graphic';
+import Search from '@arcgis/core/widgets/Search';
+import Home from '@arcgis/core/widgets/Home';
+import Locate from '@arcgis/core/widgets/Locate';
+import BasemapToggle from '@arcgis/core/widgets/BasemapToggle';
+import ScaleBar from '@arcgis/core/widgets/ScaleBar';
 import { environment } from '../../environments/environment';
 
 // Center of Romania, [lon, lat].
 const ROMANIA_CENTER: [number, number] = [25.0, 45.9];
+const ROMANIA_ZOOM = 7;
 const FAST_CHARGER_KW = 50;
 
 function escapeHtml(value: string): string {
@@ -55,24 +61,17 @@ function popupContent({ graphic }: { graphic: Graphic }): string {
 
 @Component({
   selector: 'app-map',
-  template: `
-    <div #mapDiv class="map"></div>
-    <div class="status">{{ status() }}</div>
-  `,
+  template: `<div #mapDiv class="map"></div>`,
   styles: `
-    :host { display: block; position: relative; height: 100vh; }
+    :host { display: block; position: relative; height: 100%; }
     .map { height: 100%; width: 100%; }
-    .status {
-      position: absolute; bottom: 12px; left: 12px; z-index: 1;
-      background: rgba(255, 255, 255, 0.9); padding: 6px 10px;
-      border-radius: 4px; font: 13px sans-serif;
-    }
   `,
 })
 export class MapComponent implements OnInit, OnDestroy {
   @ViewChild('mapDiv', { static: true }) private mapDiv!: ElementRef<HTMLDivElement>;
   private view?: MapView;
-  readonly status = signal('Loading map…');
+  /** Human-readable loading status, shown by the parent page. */
+  readonly statusChange = output<string>();
 
   ngOnInit(): void {
     esriConfig.apiKey = environment.arcgisApiKey;
@@ -101,29 +100,43 @@ export class MapComponent implements OnInit, OnDestroy {
       popupTemplate: new PopupTemplate({ title: '{name}', content: popupContent }),
     });
 
-    this.view = new MapView({
+    const view = new MapView({
       container: this.mapDiv.nativeElement,
       map: new ArcGISMap({ basemap: 'arcgis/streets', layers: [layer] }),
       center: ROMANIA_CENTER,
-      zoom: 7,
+      zoom: ROMANIA_ZOOM,
     });
-    this.view.ui.add(new Legend({ view: this.view }), 'bottom-right');
+    this.view = view;
+    this.addNavigationWidgets(view);
+    view.ui.add(new Legend({ view }), 'bottom-right');
 
+    this.statusChange.emit('Loading stations…');
     layer
       .load()
-      .then(() => this.view!.whenLayerView(layer))
+      .then(() => view.whenLayerView(layer))
       .then((layerView) => {
         // Layer views are ready once their data finished loading.
         layerView.watch('updating', async (updating: boolean) => {
           if (updating) return;
           const count = await layerView.queryFeatureCount();
-          this.status.set(`${count} charging stations`);
+          this.statusChange.emit(`${count} charging stations in Romania`);
         });
       })
-      .catch(() => this.status.set('Could not load stations (is GeoServer running?)'));
+      .catch(() => this.statusChange.emit('Could not load stations (is GeoServer running?)'));
   }
 
   ngOnDestroy(): void {
     this.view?.destroy();
+  }
+
+  // Interactive navigation: place search, home extent, my location,
+  // basemap switch (streets / satellite) and a scale bar.
+  private addNavigationWidgets(view: MapView): void {
+    view.ui.add(new Search({ view, popupEnabled: false }), 'top-right');
+    // Home returns to the view's initial viewpoint (Romania).
+    view.ui.add(new Home({ view }), 'top-left');
+    view.ui.add(new Locate({ view }), 'top-left');
+    view.ui.add(new BasemapToggle({ view, nextBasemap: 'arcgis/imagery' }), 'bottom-right');
+    view.ui.add(new ScaleBar({ view, unit: 'metric' }), 'bottom-left');
   }
 }

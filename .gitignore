@@ -7,9 +7,15 @@ DB_info.txt
 # Node / build
 node_modules/
 dist/
+out-tsc/
 .angular/
 .firebase/
+coverage/
+*.tsbuildinfo
 *.log
+
+# GeoServer local data (Docker volume) — config contains DB credentials
+geoserver_data/
 
 # Frontend: environment cu cheia ArcGIS (se generează local din environment.example.ts)
 frontend/src/environments/environment.ts
@@ -19,3 +25,4 @@ frontend/src/environments/environment.development.ts
 .DS_Store
 .idea/
 .vscode/
+Thumbs.db

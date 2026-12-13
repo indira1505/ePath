@@ -25,6 +25,7 @@ Keys are never committed to Git. `.env*` files are ignored; only `.env.example` 
 | `DATABASE_URL` | backend | Postgres connection string (Supabase) |
 | `OCM_API_KEY` | backend | Open Charge Map API key |
 | `ARCGIS_API_KEY` | backend + frontend | ArcGIS API key (basemaps, routing, elevation) |
+| `JWT_SECRET` | backend | Secret for signing login tokens (long random string) |
 | `PORT` | backend | Server port (default 3000) |
 | `CORS_ORIGIN` | backend | Allowed CORS origin (default `http://localhost:4200`) |
 
@@ -45,6 +46,9 @@ npm run dev                 # http://localhost:3000
 
 - `GET /health` — checks the API and the database.
 - `GET /api/stations?lon=26.1&lat=44.43&radius_km=20` — stations within a radius (PostGIS `ST_DWithin`).
+- `POST /api/auth/register` `{ email, password, full_name }` — creates an account (bcrypt hash), returns `{ token, user }`.
+- `POST /api/auth/login` `{ email, password }` — returns `{ token, user }` (JWT, valid 7 days).
+- `GET /api/auth/me` with `Authorization: Bearer <token>` — the logged-in user.
 
 The Express app is exported from `src/app.ts` (no `listen`) and re-exported from `src/index.ts` for Cloud Functions; `src/server.ts` is the only entry that calls `listen`.
 
