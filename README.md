@@ -58,7 +58,20 @@ npm start                   # http://localhost:4200 (creates src/environments/en
 
 Edit `src/environments/environment.ts` (git-ignored) and set `arcgisApiKey` and `apiBaseUrl`. Start the backend first so the map can load stations from `/api/stations`.
 
-The map (`src/app/map`) uses `@arcgis/core` with the `arcgis/streets` basemap, centered on Romania (`[25.0, 45.9]`, zoom 7). Stations are drawn as points (orange: >= 50 kW, blue: below) with a popup showing name, power and connectors. ArcGIS static assets are copied to `/assets` by `angular.json`.
+The map (`src/app/map`) uses `@arcgis/core` with the `arcgis/streets` basemap, centered on Romania (`[25.0, 45.9]`, zoom 7). Stations are loaded by a `WFSLayer` from the GeoServer WFS (`geoserverUrl` in the environment file) and drawn with a `ClassBreaksRenderer` (orange: >= 50 kW, blue: below), a `Legend` widget and a popup showing name, power and connectors. ArcGIS static assets are copied to `/assets` by `angular.json`.
+
+### GeoServer (WFS for the charging stations)
+
+GeoServer publishes the PostGIS table `charging_stations` as an OGC WFS service, which the frontend consumes through an ArcGIS `WFSLayer`.
+
+```bash
+cd geoserver
+docker compose up -d        # http://localhost:8080/geoserver (admin / geoserver, override with GEOSERVER_ADMIN_PASSWORD)
+./setup.sh                  # creates workspace `epath`, the PostGIS store (from backend/.env DATABASE_URL) and publishes the layer
+```
+
+- Test: `http://localhost:8080/geoserver/epath/ows?service=WFS&version=2.0.0&request=GetFeature&typeNames=epath:charging_stations&count=1&outputFormat=application/json`
+- CORS is enabled for `http://localhost:4200` (`CORS_ALLOWED_ORIGINS` in `docker-compose.yml`); add the Hosting domain when deploying.
 
 ### Import charging stations (Open Charge Map, Romania)
 
