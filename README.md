@@ -49,6 +49,8 @@ npm run dev                 # http://localhost:3000
 - `POST /api/auth/register` `{ email, password, full_name }` — creates an account (bcrypt hash), returns `{ token, user }`.
 - `POST /api/auth/login` `{ email, password }` — returns `{ token, user }` (JWT, valid 7 days).
 - `GET /api/auth/me` with `Authorization: Bearer <token>` — the logged-in user.
+- `GET /api/ev-profiles` — predefined EV models, plus the user's own profiles when a token is sent.
+- `POST /api/ev-profiles`, `PUT /api/ev-profiles/:id`, `DELETE /api/ev-profiles/:id` (token required) — manage the user's own EV profiles; predefined models cannot be changed.
 
 The Express app is exported from `src/app.ts` (no `listen`) and re-exported from `src/index.ts` for Cloud Functions; `src/server.ts` is the only entry that calls `listen`.
 
