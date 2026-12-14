@@ -1,8 +1,7 @@
 import { Routes } from '@angular/router';
 import { authGuard } from './services/auth.guard';
 
-// /profile is private (authGuard) and still a placeholder; it gets real
-// content in the EV profiles step.
+// /profile is private (authGuard): only logged-in users see their EV profiles.
 export const routes: Routes = [
   {
     path: '',
@@ -23,8 +22,7 @@ export const routes: Routes = [
     path: 'profile',
     title: 'ePath — My EV profiles',
     canActivate: [authGuard],
-    loadComponent: () => import('./pages/placeholder-page.component').then((m) => m.PlaceholderPageComponent),
-    data: { heading: 'My EV profiles', text: 'Here you will be able to save the profiles of your electric cars.' },
+    loadComponent: () => import('./pages/profile/profile-page.component').then((m) => m.ProfilePageComponent),
   },
   { path: '**', redirectTo: '' },
 ];
