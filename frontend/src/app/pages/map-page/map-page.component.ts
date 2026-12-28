@@ -1,5 +1,7 @@
 import { Component, computed, signal } from '@angular/core';
 import { MapComponent } from '../../map/map.component';
+import { PlannedRoute } from '../../trip/trip';
+import { TripPlannerComponent } from '../../trip/trip-planner.component';
 import {
   CONNECTOR_OPTIONS,
   ConnectorKind,
@@ -13,10 +15,13 @@ import {
 // The legend is drawn on the map by the ArcGIS Legend widget.
 @Component({
   selector: 'app-map-page',
-  imports: [MapComponent],
+  imports: [MapComponent, TripPlannerComponent],
   template: `
     <aside class="panel">
-      <h2>Charging stations</h2>
+      <h2>Plan a trip</h2>
+      <app-trip-planner (routeChange)="route.set($event)" />
+
+      <h2 class="next">Charging stations</h2>
       <p class="status">{{ status() }}</p>
 
       <h3>Filters</h3>
@@ -48,16 +53,17 @@ import {
         <li>Switch between the street and satellite basemaps in the bottom-right corner.</li>
       </ul>
     </aside>
-    <app-map class="map" [filters]="filters()" (statusChange)="status.set($event)" />
+    <app-map class="map" [filters]="filters()" [route]="route()" (statusChange)="status.set($event)" />
   `,
   styles: `
     :host { display: flex; height: 100%; }
     .panel {
-      width: 300px; flex-shrink: 0; overflow-y: auto; padding: 16px;
+      width: 340px; flex-shrink: 0; overflow-y: auto; padding: 16px;
       background: #fff; border-right: 1px solid var(--ep-border);
     }
     .map { flex: 1; min-width: 0; }
-    h2 { margin: 0 0 4px; font-size: 18px; color: var(--ep-navy); }
+    h2 { margin: 0 0 10px; font-size: 18px; color: var(--ep-navy); }
+    h2.next { margin: 24px 0 4px; padding-top: 16px; border-top: 1px solid var(--ep-border); }
     h3 { margin: 20px 0 8px; font-size: 13px; text-transform: uppercase; color: var(--ep-muted); }
     .status { margin: 0; color: var(--ep-muted); }
     label { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; font-weight: 600; font-size: 13px; }
@@ -77,6 +83,7 @@ import {
 })
 export class MapPageComponent {
   readonly status = signal('Loading map…');
+  readonly route = signal<PlannedRoute | null>(null);
   readonly filters = signal<StationFilters>(NO_FILTERS);
   readonly filtersActive = computed(() => hasFilters(this.filters()));
 
