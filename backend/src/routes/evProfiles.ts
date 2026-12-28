@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { AuthedRequest, optionalAuth, requireAuth } from '../auth/jwt.js';
 import {
   CONNECTOR_TYPES,
+  EvProfileInUseError,
   EvProfileInput,
   createEvProfile,
   deleteEvProfile,
@@ -110,6 +111,10 @@ evProfilesRouter.delete('/ev-profiles/:id', requireAuth, async (req: AuthedReque
     }
     res.status(204).end();
   } catch (err) {
+    if (err instanceof EvProfileInUseError) {
+      res.status(409).json({ error: 'This car is used by saved trips and cannot be deleted' });
+      return;
+    }
     console.error('EV profile delete error:', (err as Error).message);
     res.status(500).json({ error: 'Could not delete the EV profile' });
   }

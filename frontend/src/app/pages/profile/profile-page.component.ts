@@ -84,6 +84,9 @@ type FormMode = undefined | 'new' | number;
           </form>
         }
 
+        @if (deleteError()) {
+          <p class="form-error">{{ deleteError() }}</p>
+        }
         @if (own().length === 0) {
           <p class="empty">You have no custom profiles yet. Add one, or start from a predefined model below.</p>
         } @else {
@@ -187,6 +190,7 @@ export class ProfilePageComponent {
   readonly saving = signal(false);
   readonly saveError = signal('');
   readonly confirmingDelete = signal<number | null>(null);
+  readonly deleteError = signal('');
 
   // Same limits as the backend validation.
   readonly form = this.fb.nonNullable.group({
@@ -257,15 +261,17 @@ export class ProfilePageComponent {
   }
 
   remove(p: EvProfile): void {
+    this.deleteError.set('');
     this.service.remove(p.id).subscribe({
       next: () => {
         this.profiles.update((list) => list.filter((x) => x.id !== p.id));
         this.confirmingDelete.set(null);
         if (this.formMode() === p.id) this.closeForm();
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.confirmingDelete.set(null);
-        this.loadError.set('Could not delete the car. Please reload the page.');
+        // e.g. 409: the car is used by saved trips.
+        this.deleteError.set(err.error?.error ?? 'Could not delete the car. Please try again.');
       },
     });
   }
