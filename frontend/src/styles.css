@@ -16,6 +16,9 @@ body {
   color: #1d2733;
 }
 
+/* ArcGIS Search widgets used as form fields in the trip planner. */
+app-place-search .esri-search { width: 100%; box-shadow: none; border: 1px solid var(--ep-border); border-radius: 6px; overflow: hidden; }
+
 /* Auth pages (sign up / log in): shared card + form styles. */
 .auth-card {
   max-width: 400px; margin: 40px auto; padding: 28px 24px;
