@@ -55,8 +55,17 @@ export async function updateEvProfile(userId: string, id: number, p: EvProfileIn
   return rows[0] ?? null;
 }
 
+/** Thrown when a profile cannot be deleted because saved trips use it. */
+export class EvProfileInUseError extends Error {}
+
 /** Deletes one of the user's own profiles; false if it does not exist or is not theirs. */
 export async function deleteEvProfile(userId: string, id: number): Promise<boolean> {
-  const { rowCount } = await getPool().query('DELETE FROM ev_profiles WHERE id = $1 AND user_id = $2', [id, userId]);
-  return (rowCount ?? 0) > 0;
+  try {
+    const { rowCount } = await getPool().query('DELETE FROM ev_profiles WHERE id = $1 AND user_id = $2', [id, userId]);
+    return (rowCount ?? 0) > 0;
+  } catch (err) {
+    // 23503 = foreign_key_violation: saved_trips.ev_profile_id is ON DELETE RESTRICT.
+    if ((err as { code?: string }).code === '23503') throw new EvProfileInUseError();
+    throw err;
+  }
 }
